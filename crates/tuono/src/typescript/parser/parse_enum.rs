@@ -1,6 +1,6 @@
 use crate::typescript::parser::utils::{
     RenameSerdeOptions, get_field_name, parse_generics_to_typescript_string, parse_serde_attribute,
-    rust_to_typescript_type, should_skip_element,
+    rust_to_typescript_type, should_skip_element, to_property_key,
 };
 
 /// Parse a rust enum and returns a tuple of the enum name and the
@@ -30,7 +30,8 @@ pub fn parse_enum(element: &syn::ItemEnum) -> (String, String) {
                         continue;
                     }
 
-                    let field_name = rename_option.transform(get_field_name(field));
+                    let field_name =
+                        to_property_key(&rename_option.transform(get_field_name(field)));
 
                     let field_type = rust_to_typescript_type(&field.ty);
                     variant_fields.push(format!("{field_name}: {field_type}"));
