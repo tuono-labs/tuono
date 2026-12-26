@@ -113,19 +113,7 @@ pub fn rust_to_typescript_type(ty: &syn::Type) -> String {
                         .iter()
                         .filter_map(|arg| {
                             if let GenericArgument::Type(inner_type) = arg {
-                                match inner_type {
-                                    syn::Type::Path(inner_type_path) => {
-                                        Some(inner_type_path.path.segments[0].ident.to_string())
-                                    }
-                                    syn::Type::Reference(reference) => {
-                                        if let syn::Type::Path(inner_type_path) = &*reference.elem {
-                                            Some(inner_type_path.path.segments[0].ident.to_string())
-                                        } else {
-                                            Some("unknown".to_string())
-                                        }
-                                    }
-                                    _ => Some("unknown".to_string()),
-                                }
+                                Some(rust_to_typescript_type(inner_type))
                             } else {
                                 None
                             }
@@ -134,17 +122,17 @@ pub fn rust_to_typescript_type(ty: &syn::Type) -> String {
 
                     match outer_type.as_str() {
                         "Option" => {
-                            format!("{} | null", type_to_typescript(&inner_types[0]))
+                            format!("{} | null", inner_types[0])
                         }
                         "Vec" => {
-                            format!("{}[]", type_to_typescript(&inner_types[0]))
+                            if inner_types[0].contains(" | ") {
+                                format!("({})[]", inner_types[0])
+                            } else {
+                                format!("{}[]", inner_types[0])
+                            }
                         }
                         "HashMap" | "BTreeMap" => {
-                            format!(
-                                "Record<{}, {}>",
-                                type_to_typescript(&inner_types[0]),
-                                type_to_typescript(&inner_types[1])
-                            )
+                            format!("Record<{}, {}>", inner_types[0], inner_types[1])
                         }
                         _ => "unknown".to_string(),
                     }
@@ -213,5 +201,29 @@ impl RenameSerdeOptions {
             Self::PascalCase => input.to_case(Case::Pascal),
             _ => input,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn convert(ty: &str) -> String {
+        rust_to_typescript_type(&syn::parse_str::<syn::Type>(ty).unwrap())
+    }
+
+    #[test]
+    fn it_recurses_into_nested_generics() {
+        assert_eq!(convert("Vec<Vec<f64>>"), "number[][]");
+        assert_eq!(convert("Vec<Option<String>>"), "(string | null)[]");
+        assert_eq!(convert("Option<Vec<u8>>"), "number[] | null");
+        assert_eq!(
+            convert("HashMap<String, HashMap<String, i32>>"),
+            "Record<string, Record<string, number>>"
+        );
+        assert_eq!(
+            convert("HashMap<String, Vec<bool>>"),
+            "Record<string, boolean[]>"
+        );
     }
 }
