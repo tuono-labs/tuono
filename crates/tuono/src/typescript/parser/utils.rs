@@ -35,7 +35,7 @@ pub fn to_property_key(name: &str) -> String {
         && !name.starts_with(|c: char| c.is_ascii_digit())
         && name
             .chars()
-            .all(|c| c.is_alphanumeric() || c == '_' || c == '$');
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
     if is_identifier {
         name.to_string()
     } else {
@@ -226,10 +226,11 @@ impl RenameSerdeOptions {
             Self::UpperCase => input.to_uppercase(),
             Self::CamelCase => input.to_case(Case::Camel),
             Self::PascalCase => input.to_case(Case::Pascal),
-            Self::SnakeCase => input.to_case(Case::Snake),
-            Self::ScreamingSnakeCase => input.to_case(Case::Constant),
-            Self::KebabCase => input.to_case(Case::Kebab),
-            Self::ScreamingKebabCase => input.to_case(Case::Cobol),
+            // Rust fields are already snake_case: serde leaves them untouched.
+            Self::SnakeCase => input,
+            Self::ScreamingSnakeCase => input.to_uppercase(),
+            Self::KebabCase => input.replace('_', "-"),
+            Self::ScreamingKebabCase => input.to_uppercase().replace('_', "-"),
             Self::None => input,
         }
     }

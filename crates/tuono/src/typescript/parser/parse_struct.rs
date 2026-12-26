@@ -147,19 +147,25 @@ mod tests {
     #[test]
     fn it_correctly_turn_the_keys_snake_kebab_and_screaming_cases() {
         for (rule, expected) in [
-            ("snake_case", "field_one"),
-            ("kebab-case", "\"field-one\""),
-            ("SCREAMING_SNAKE_CASE", "FIELD_ONE"),
-            ("SCREAMING-KEBAB-CASE", "\"FIELD-ONE\""),
+            ("snake_case", ["field_one", "field1", "my_url_2x"]),
+            ("kebab-case", ["\"field-one\"", "field1", "\"my-url-2x\""]),
+            ("SCREAMING_SNAKE_CASE", ["FIELD_ONE", "FIELD1", "MY_URL_2X"]),
+            (
+                "SCREAMING-KEBAB-CASE",
+                ["\"FIELD-ONE\"", "FIELD1", "\"MY-URL-2X\""],
+            ),
         ] {
             let struct_str = format!(
-                "#[derive(Type)] #[serde(rename_all = \"{rule}\")] struct MyStruct {{ field_one: i32 }}"
+                "#[derive(Type)] #[serde(rename_all = \"{rule}\")] struct MyStruct {{ field_one: i32, field1: i32, my_url_2x: i32 }}"
             );
             let parsed_struct = syn::parse_str::<syn::ItemStruct>(&struct_str).unwrap();
             let (_, typescript_definition) = parse_struct(&parsed_struct);
             assert_eq!(
                 typescript_definition,
-                format!("export interface MyStruct {{\n  {expected}: number;\n}}\n"),
+                format!(
+                    "export interface MyStruct {{\n  {}: number;\n  {}: number;\n  {}: number;\n}}\n",
+                    expected[0], expected[1], expected[2]
+                ),
                 "rule {rule}"
             );
         }
