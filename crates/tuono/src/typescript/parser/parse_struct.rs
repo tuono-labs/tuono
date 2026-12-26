@@ -1,6 +1,6 @@
 use crate::typescript::parser::utils::{
     RenameSerdeOptions, get_field_name, parse_generics_to_typescript_string, parse_serde_attribute,
-    rust_to_typescript_type,
+    rust_to_typescript_type, to_property_key,
 };
 
 use super::utils::should_skip_element;
@@ -24,7 +24,7 @@ pub fn parse_struct(element: &syn::ItemStruct) -> (String, String) {
 
         let field_type = rust_to_typescript_type(&field.ty);
 
-        let field_name = rename_option.transform(field_name);
+        let field_name = to_property_key(&rename_option.transform(field_name));
 
         fields_as_string.push_str(&format!("  {field_name}: {field_type};\n"));
     }
@@ -142,6 +142,27 @@ mod tests {
             typescript_definition,
             "export interface MyStruct {\n  FieldOne: string;\n  FieldTwo: number;\n}\n"
         );
+    }
+
+    #[test]
+    fn it_correctly_turn_the_keys_snake_kebab_and_screaming_cases() {
+        for (rule, expected) in [
+            ("snake_case", "field_one"),
+            ("kebab-case", "\"field-one\""),
+            ("SCREAMING_SNAKE_CASE", "FIELD_ONE"),
+            ("SCREAMING-KEBAB-CASE", "\"FIELD-ONE\""),
+        ] {
+            let struct_str = format!(
+                "#[derive(Type)] #[serde(rename_all = \"{rule}\")] struct MyStruct {{ field_one: i32 }}"
+            );
+            let parsed_struct = syn::parse_str::<syn::ItemStruct>(&struct_str).unwrap();
+            let (_, typescript_definition) = parse_struct(&parsed_struct);
+            assert_eq!(
+                typescript_definition,
+                format!("export interface MyStruct {{\n  {expected}: number;\n}}\n"),
+                "rule {rule}"
+            );
+        }
     }
 
     #[test]
